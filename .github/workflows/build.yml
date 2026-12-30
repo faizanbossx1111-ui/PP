@@ -1,0 +1,31 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      JARVIS_RELEASE_STORE_FILE: ${{ github.workspace }}/signing.jks
+      JARVIS_RELEASE_STORE_PASSWORD: '123456'
+      JARVIS_RELEASE_KEY_ALIAS: vgfaizan
+      JARVIS_RELEASE_KEY_PASSWORD: '123456'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          [ -n "$KEYSTORE_B64" ] || { echo "KEYSTORE_B64 secret is missing"; exit 1; }
+          printf '%s' "$KEYSTORE_B64" | base64 -d > signing.jks
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.9'
+      - run: gradle :app:assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v6
+        with:
+          name: jarvis-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
